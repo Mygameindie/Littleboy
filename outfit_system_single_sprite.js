@@ -72,6 +72,7 @@
       id: String(id),
       label: entry.label || humanize(id),
       prefix: String(entry.prefix || id),
+      thumbnail: entry.thumbnail ? String(entry.thumbnail) : null,
     };
   }
 
@@ -102,7 +103,7 @@
         if (!Array.isArray(list)) return;
         list.forEach(entry => {
           const it = normItem(entry);
-          if (it) catalog[p][c.key].items[it.id] = { id: it.id, label: it.label, img: img(`${it.prefix}.png`) };
+          if (it) catalog[p][c.key].items[it.id] = { id: it.id, label: it.label, img: img(`${it.prefix}.png`), thumbnail: it.thumbnail ? img(`${it.thumbnail}.png`) : null };
         });
       });
     });
@@ -330,18 +331,28 @@
       `background:${active ? "#fff7e6" : "#fff"};`;
 
     const isNone = it.id === 0 || it.id === "0";
+    const thumbnail = it.thumbnail && !it.thumbnail._failed ? it.thumbnail : it.img;
     if (isNone) {
       const icon = document.createElement("div");
       icon.textContent = "🚫";
       icon.style.cssText = "flex:1;display:flex;align-items:center;font-size:24px;opacity:.7;";
       b.appendChild(icon);
-    } else if (it.img && !it.img._failed) {
+    } else if (thumbnail && !thumbnail._failed) {
       const im = document.createElement("img");
-      im.src = it.img.src;
+      im.src = thumbnail.src;
       im.alt = it.label || "";
       im.draggable = false;
       im.style.cssText = "flex:1;width:48px;height:48px;object-fit:contain;";
-      im.onerror = () => { im.replaceWith(emojiFallback()); };
+      // If a configured full-art thumbnail is missing, keep the wearable icon.
+      let triedWearable = thumbnail === it.img;
+      im.onerror = () => {
+        if (!triedWearable && it.img && !it.img._failed) {
+          triedWearable = true;
+          im.src = it.img.src;
+        } else {
+          im.replaceWith(emojiFallback());
+        }
+      };
       b.appendChild(im);
     } else {
       b.appendChild(emojiFallback());
